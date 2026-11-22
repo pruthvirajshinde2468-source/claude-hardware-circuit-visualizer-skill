@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hardware Circuit Visualizer — live examples</title>
+<style>
+:root{--bg:#fff;--fg:#1d1d1f;--mut:#666;--acc:#d9480f;--card:#f5f5f7;--line:#ddd}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#aaa;--acc:#ff8a4c;--card:#1f1f1f;--line:#333}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--acc)}a.card b{color:var(--acc);font-size:1.1em}
+</style></head><body><main>
+<h1>Hardware Circuit Visualizer — live examples</h1>
+<p>Made with the <a href="https://github.com/pruthvirajshinde2468-source/claude-hardware-circuit-visualizer-skill">hardware-circuit-visualizer</a> Claude skill: a photo of electronics parts becomes one interactive 3D circuit page.</p>
+<a class="card" href="stepper-circuit.html"><b>Raspberry Pi 5 + stepper driver + motor — 3D circuit</b><br>Switch the power on, send EN, DIR and STEP, and watch the current flow through the driver H-bridges into the motor coils. Look inside every part.</a>
+<a class="card" href="circuit-lab.html"><b>3D circuit lab — paste a scene from any AI</b><br>Paste the scene JSON that ChatGPT, Gemini or Claude wrote from your parts photo. Get the full 3D circuit with power, current flow and see-through parts.</a>
+<p>For theory lessons (equations with a physical meaning, 3D teardowns, medicine) see the sister skill <a href="https://github.com/pruthvirajshinde2468-source/claude-stem-tutor-skill">STEM Tutor</a>.</p>
+</main></body></html>
