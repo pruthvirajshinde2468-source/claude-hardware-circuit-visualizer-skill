@@ -37,7 +37,14 @@ Paste [`portable/HARDWARE-CIRCUIT-VISUALIZER-PROMPT.md`](portable/HARDWARE-CIRCU
 
 ## Parts library
 
-Raspberry Pi 5, TMC2208 (BTT V3.0), NEMA 17 with planetary gearbox, DC supply, resistor. Any other part (A4988, DRV8825, sensors, LEDs) is shown as a labelled closed box with its real pins. New parts are welcome as pull requests.
+Raspberry Pi 5, TMC2208 (BTT V3.0), NEMA 17 with planetary gearbox, DC supply, resistor. Any other part (sensors, LEDs) is shown as a labelled closed box with its real pins. New parts are welcome as pull requests.
+
+Explore the A4988 (ET QFN) and DRV8825 (PWP HTSSOP) in the [package example](skills/hardware-circuit-visualizer/circuit3d/scenes/driver_packages.json). Select a pin or open an inside view. These are unpowered IC models. Check the datasheet for your carrier board separately.
+
+```bash
+cd skills/hardware-circuit-visualizer/circuit3d
+python build.py scenes/driver_packages.json drivers.html
+```
 
 ## Known limits
 

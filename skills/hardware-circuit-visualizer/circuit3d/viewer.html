@@ -204,6 +204,66 @@ LIB.tmc2208 = (id) => {
   return { g, pins, pinName: n => n, info: { name: 'TMC2208 stepper driver (BTT V3.0)', text: 'Small signals in: STEP, DIR, EN at 3.3 V. Large motor current out: OA1/OA2 to coil A, OB1/OB2 to coil B. Inside: a STEP/DIR interface, a sequencer with a sine table, two current DACs, a chopper, and two H-bridges with 4 MOSFETs each. The current goes from VM, through the MOSFETs and the coil, through R_sense, to GND. Both GND pins are the same net.' }, roles: DRV_ROLE };
 };
 
+// Top view, pin 1 at upper left. These are ICs, not the headers on a carrier.
+// Duplicate GND and NC terminals use their pin numbers as suffixes.
+LIB.a4988 = id => driverIC(id, {
+  name: 'A4988', pkg: 'ET QFN', logic: 'Translator', bridges: ['1', '2'],
+  source: 'https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf#page=18',
+  pages: 'Allegro, pp. 3, 18',
+  order: 'OUT2B nENABLE GND3 CP1 CP2 VCP NC7 VREG MS1 MS2 MS3 nRESET ROSC nSLEEP VDD STEP REF GND18 DIR NC20 OUT1B VBB1 SENSE1 OUT1A NC25 OUT2A SENSE2 VBB2'.split(' '),
+  text: 'STEP advances the translator. DIR selects the direction. MS1–MS3 set the step size. Bridge 1 drives OUT1A/OUT1B. Bridge 2 drives OUT2A/OUT2B.'
+});
+LIB.drv8825 = id => driverIC(id, {
+  name: 'DRV8825', pkg: 'PWP HTSSOP', logic: 'Indexer', bridges: ['A', 'B'],
+  source: 'https://www.ti.com/lit/ds/symlink/drv8825.pdf#page=3',
+  pages: 'TI, pp. 3–4, 10',
+  order: 'CP1 CP2 VCP VMA AOUT1 ISENA AOUT2 BOUT2 ISENB BOUT1 VMB AVREF BVREF GND14 V3P3OUT nRESET nSLEEP nFAULT DECAY DIR nENBL STEP NC MODE0 MODE1 MODE2 nHOME GND28'.split(' '),
+  text: 'STEP advances the indexer. DIR selects the direction. MODE0–MODE2 set the step size. Bridge A drives AOUT1/AOUT2. Bridge B drives BOUT1/BOUT2.'
+});
+
+function driverIC(id, chip) {
+  const g = new THREE.Group(), pins = {}, contacts = {}, T = kind => ({ part: id, kind });
+  const qfn = chip.name === 'A4988', w = qfn ? 5 : 4.4, d = qfn ? 5 : 9.7;
+  const metal = () => M(0xb6bfc8, { m: .55, r: .32 });
+  add(g, BX(w, .84, d), M(0x272d38), T('shell'), [0, .56, 0]);
+  add(g, CY(.16, .03), M(0xffcb58), T('board'), [.53 - w / 2, 1, .53 - d / 2]);
+  const top = document.createElement('canvas'); top.width = 512; top.height = 144;
+  const ctx = top.getContext('2d'); ctx.fillStyle = '#cccfd1'; ctx.textAlign = 'center';
+  ctx.font = 'bold 94px monospace'; ctx.fillText(chip.name, 256, 108);
+  const ink = new THREE.CanvasTexture(top); ink.colorSpace = THREE.SRGBColorSpace;
+  const mark = new THREE.MeshBasicMaterial({ map: ink, transparent: true });
+  add(g, new THREE.PlaneGeometry(3.2, .9), mark, T('mark'), [0, .99, 0]).rotation.x = -Math.PI / 2;
+  pins.PAD = [0, 0, 0];
+  add(g, BX(2.9, .15, qfn ? 3 : 5), metal(), T('board'), [0, .075, 0]);
+  chip.order.forEach((n, i) => {
+    // QFN: 7 per edge at 0.5 mm. PWP: 14 per side at 0.65 mm.
+    const u = (i % 7 - 3) * .5, side = i < 14 ? -1 : 1;
+    const [x, z] = qfn ? [[-2.45, u], [u, 2.45], [2.45, -u], [-u, -2.45]][Math.floor(i / 7)]
+      : [side * 2.9, -side * (i % 14 - 6.5) * .65];
+    const across = qfn && Math.abs(z) > 2;
+    const pad = qfn ? (across ? BX(.26, .21, .4) : BX(.4, .21, .26)) : BX(.6, .15, .29);
+    const lead = metal(), tag = { ...T('board'), pin: n };
+    contacts[n] = add(g, pad, lead, tag, [x, .105, z]);
+    if (!qfn) {
+      add(g, BX(.52, .15, .29), lead, tag, [side * 2.4, .54, z]);
+      add(g, BX(.15, .55, .29), lead, tag, [side * 2.65, .32, z]);
+    }
+    pins[n] = [x, .22, z];
+  });
+  // Functional blocks, not a die layout. Each bridge has two high and two low switches.
+  add(g, BX(w * .65, .4, d * .24), M(0x237b85), T('inner'), [0, .54, -d * .21]);
+  label(g, chip.logic, [0, .8, -d * .21], 'in', T('inner'));
+  chip.bridges.forEach((bridge, i) => {
+    const x = (i ? 1 : -1) * w * .2;
+    for (const a of [-1, 1]) for (const b of [-1, 1])
+      add(g, BX(w * .14, .4, d * .14), M(i ? 0x9565c7 : 0xdf8031), T('inner'), [x + a * w * .085, .54, (.18 + b * .095) * d]);
+    label(g, 'H-' + bridge, [x, .8, .18 * d], 'in', T('inner'));
+  });
+  return { g, pins, contacts, chip, labelAt: [0, 1, -d / 2 - .65],
+    pinName: n => n === 'PAD' ? 'Exposed pad' : (chip.order.indexOf(n) + 1) + ' · ' + n,
+    info: { name: chip.name + ' · ' + chip.pkg, text: chip.text } };
+}
+
 LIB.nema17_pg = (id) => {
   const g = new THREE.Group(), pins = {}, T = k => ({ part: id, kind: k }), cy = 19.5;
   add(g, BX(42.3, 31, 42.3), M(0x2b2d31, { r: .7 }), T('shell'), [0, cy, 0]);
@@ -299,7 +359,33 @@ for (const p of SC.parts) {
   const b = (LIB[p.type] || LIB.box)(p.id, p);
   b.g.position.set(...p.at); b.g.rotation.y = (p.rot || 0) * Math.PI / 180; scn.add(b.g); b.g.updateMatrixWorld(true);
   b.spec = p; PARTS[p.id] = b;
-  label(b.g, p.label || b.info.name, [0, (p.type === 'nema17_pg' ? 88 : p.type === 'psu' ? 40 : 18), 0], 'lb', { part: p.id, kind: 'name' });
+  label(b.g, p.label || b.info.name, b.labelAt || [0, (p.type === 'nema17_pg' ? 88 : p.type === 'psu' ? 40 : 18), 0], 'lb', { part: p.id, kind: 'name' });
+}
+const ICs = Object.values(PARTS).filter(p => p.chip);
+const PINOUT = ICs.length > 0 && ICs.length === SC.parts.length && !SC.wires.length;
+if (ICs.length) {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = '<h3>IC packages · top view</h3><p class="note">The dot marks pin 1. A leading n means active low. GND and NC suffixes identify repeated pins. PAD is underneath.</p>';
+  for (const p of ICs) {
+    const row = document.createElement('p'), link = document.createElement('a'), pick = document.createElement('select');
+    link.href = p.chip.source; link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = p.info.name + ' (' + p.chip.pages + ')';
+    pick.setAttribute('aria-label', p.spec.id + ' ' + p.chip.name + ' pin');
+    pick.add(new Option('Highlight pin', ''));
+    for (const n of p.chip.order) pick.add(new Option(p.pinName(n), n));
+    p.highlight = n => {
+      pick.value = n;
+      for (const [key, pad] of Object.entries(p.contacts)) {
+        pad.material.emissive.setHex(key === n ? 0xff5500 : 0);
+        pad.scale.setScalar(key === n ? 1.3 : 1);
+      }
+    };
+    pick.onchange = () => { userAct(); p.highlight(pick.value); setView(p.spec.id, null); syncUI(); };
+    row.append(link, document.createElement('br'), pick); card.append(row);
+  }
+  const note = document.createElement('div'); note.className = 'note';
+  note.textContent = 'Each H-bridge (H-1, H-2 or H-A, H-B) uses four switches to drive one coil. The blocks show functions. These views omit carrier headers and current simulation.';
+  card.append(note); $('sel').before(card);
 }
 const firstOf = t => Object.keys(PARTS).find(k => PARTS[k].spec.type === t);
 const ID = { pi: firstOf('pi5'), drv: firstOf('tmc2208'), mot: firstOf('nema17_pg') };
@@ -354,8 +440,12 @@ const LAYERS = [['Whole', null, null], ...['logic', 'motor'].filter(l => SC.wire
 if (ID.pi) LAYERS.push(['Pi inside', ID.pi, null]);
 if (ID.drv) LAYERS.push(['Driver inside', ID.drv, null]);
 if (ID.mot) LAYERS.push(['Motor inside', ID.mot, null]);
+for (const p of ICs) LAYERS.push([p.chip.name + ' inside', p.spec.id, null]);
 LAYERS.forEach(([t, p, l]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { userAct(); setView(p, l); syncUI(); }; b._v = [p, l]; $('layers').append(b); });
-function setView(p, l) { VIEW.part = p; VIEW.loop = l; flyTo(p); }
+function setView(p, l) {
+  VIEW.part = p; VIEW.loop = l; flyTo(p);
+  if (p && PARTS[p].chip) selPart(p);
+}
 function syncUI() {
   $('bPow').textContent = '⏻ Power ' + (S.power ? 'ON' : 'OFF'); $('bPow').classList.toggle('on', S.power);
   $('bEn').textContent = 'EN: ' + (S.enPin === null ? 'floating (pull-up → HIGH)' : S.enPin ? 'GPIO HIGH' : 'GPIO LOW');
@@ -375,7 +465,19 @@ function flyTo(id) {
   const F = { pi5: [45, 0, 70, 150], tmc2208: [55, 0, 35, 150], nema17_pg: [35, 70, 60, 150] }[id && PARTS[id].spec.type] || [25, 30, 85, 130];
   const tgt = id ? PARTS[id].g.position.clone().add(new THREE.Vector3(0, F[0], 0)) : HOME.tgt.clone();
   const pos = id ? tgt.clone().add(new THREE.Vector3(F[1], F[2], F[3])) : HOME.pos.clone();
+  if (id && PARTS[id].chip) packageView([PARTS[id]], pos, tgt);
   fly = { t: 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1: pos, t1: tgt };
+}
+
+// Keep the pin order upright, with room for the caption below the ICs.
+function packageView(parts, pos, tgt) {
+  const bounds = new THREE.Box3();
+  for (const p of parts) bounds.expandByObject(p.g);
+  const size = bounds.getSize(new THREE.Vector3());
+  const span = Math.max(size.z + (phone ? 6 : 4), (size.x + 2) / cam.aspect);
+  const distance = span * .52 / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+  bounds.getCenter(tgt); tgt.z += span * (phone ? .09 : .05);
+  pos.copy(tgt).add(new THREE.Vector3(0, distance, distance * .045));
 }
 
 // selection
@@ -388,6 +490,7 @@ cv.addEventListener('pointerup', e => {
   const hit = ray.intersectObjects(REG.filter(m => m.visible && m.material.opacity > .3), false)[0]; if (!hit) return;
   const t = hit.object.userData.t;
   if (t.wire !== undefined) return selWire(WIRES[t.wire]);
+  if (t.pin) PARTS[t.part].highlight(t.pin);
   if (t.part) selPart(t.part);
 });
 function selPart(id) {
@@ -448,6 +551,7 @@ function applyVis() {
     } else {
       const foc = VIEW.part === t.part;
       if (t.kind === 'inner') vis = VIEW.glass || foc;
+      if (t.kind === 'mark') vis = !VIEW.glass && !foc;
       if (t.kind === 'panel') vis = foc;
       if (t.kind === 'shell' && (VIEW.glass || foc)) o = .14;
       if (VIEW.part && !foc) o *= .22;
@@ -534,7 +638,10 @@ function updSide() {
 // ---------- tour + captions ----------
 const STEPPER = SC.sim === 'stepper' && ID.drv;
 const enG = (gpioFor('EN') || { k: '?', name: 'GPIO?' }), mA = (PRM.v3 / PRM.rPull * 1000).toFixed(1), kOhm = (PRM.rPull / 1000) + ' kΩ';
-const TOUR = !STEPPER ? [
+const TOUR = PINOUT ? [
+  ['Find pin 1', 'Look for the dot. Count counterclockwise from above. Choose a pin to highlight its contact.', () => { VIEW.glass = false; setView(null, null); }],
+  ...ICs.map(p => [p.chip.name, p.info.text, () => setView(p.spec.id, null)])
+] : !STEPPER ? [
   ['Parts from your photo', 'These are the parts from your photo, wired as the datasheets say. Power is off.', () => { S.power = false; setView(null, null); }],
   ['Power on', 'Power is on. The glow shows where current flows: out of + and back into −. Click a part or a wire to read about it.', () => { S.power = true; }],
   ['Look inside', 'Glass mode makes the cases see-through. Parts outside the library stay closed boxes.', () => { VIEW.glass = true; }]
@@ -560,6 +667,7 @@ function userAct() { idle = 0; if (tour.on) stopTour(); }
 function caption() {
   if (BAD.length) return ['Scene error', 'Unknown pin(s): ' + BAD.join(', ') + '. These wires are not drawn. Check the pin names in the scene.'];
   if (tour.on) return TOUR[tour.i];
+  if (PINOUT) return VIEW.part ? [PARTS[VIEW.part].chip.name, PARTS[VIEW.part].info.text] : TOUR[0];
   if (!STEPPER) return S.power ? ['Power on', 'Current flows out of + and back into −. Click a part or a wire.'] : ['Power is off', 'Press ⏻ Power.'];
   if (!S.power) return ['Power is off', 'Press ⏻ Power. Then set EN LOW and send STEP pulses. Use the layer buttons to look inside each part.'];
   if (!st.enabled) return ['Driver is off', 'EN is HIGH (' + (S.enPin === null ? 'the pull-up resistor holds it HIGH' : 'GPIO drives it HIGH') + '). EN is active LOW, so the H-bridges are off and no coil current flows. Set EN LOW.'];
@@ -578,6 +686,10 @@ else { // portrait phone: look along x so the long side of the bench runs up the
   const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect);
   const d = Math.max(sz.z / 2 / Math.tan(hf), sz.x * PHONE_LEN);
   HOME.tgt.set(c.x + 25, 10, c.z); /* +25 mm: lift the bench above the caption box */ HOME.pos.copy(HOME.tgt).add(new THREE.Vector3(.62, .78, 0).multiplyScalar(d));
+}
+if (PINOUT) {
+  cam.fov = 12; cam.updateProjectionMatrix();
+  packageView(ICs, HOME.pos, HOME.tgt);
 }
 cam.position.copy(HOME.pos); ctl.target.copy(HOME.tgt);
 let last = performance.now(), sideT = 0, capKey = '';
@@ -599,6 +711,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 if (!STEPPER) { for (const id of ['bEn', 'bDir', 'bRun', 'bOne', 'rate', 'stepNote']) $(id).style.display = 'none'; for (const id of ['hb', 'chart']) $(id).closest('.card').style.display = 'none'; NUM.splice(1); $('nums').innerHTML = '<div><small>Power</small><b id="nv0"></b></div>'; }
+if (PINOUT) {
+  for (const id of ['bPow', 'bEl', 'legend']) $(id).style.display = 'none';
+  $('nums').closest('.card').style.display = 'none';
+  $('photo').previousElementSibling.textContent = 'Packages';
+}
 startTour(); requestAnimationFrame(frame);
 </script>
 </body>
