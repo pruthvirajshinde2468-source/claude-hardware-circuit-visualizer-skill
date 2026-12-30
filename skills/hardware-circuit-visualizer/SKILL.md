@@ -23,13 +23,14 @@ Start from `circuit3d/scenes/pi5_tmc2208_nema17.json`. Change only what the phot
 2. **Wiring comes from datasheets, not from the photo.** The parts in the photo are not connected. Take pin names and connections from the datasheet or the part library. Never guess a pin.
 3. **Write the scene.** Library types and their pin names:
    - `pi5` — physical pin numbers 1–40 (`"pi.11"`).
-   - `tmc2208` — BTT TMC2208 V3.0 pin order: `GND VIO OB2 OB1 OA1 OA2 GNDM VM` / `DIR STEP CLK PDN NC MS2 MS1 EN`. An A4988 or DRV8825 has a different pin order: use `box` for it, with its own pins.
+   - `tmc2208` — BTT TMC2208 V3.0 pin order: `GND VIO OB2 OB1 OA1 OA2 GNDM VM` / `DIR STEP CLK PDN NC MS2 MS1 EN`.
+   - `a4988` (ET QFN) and `drv8825` (PWP HTSSOP) — see `scenes/driver_packages.json` for unpowered IC views. Use the keys from `chip.order` in `viewer.html` (for example, `STEP`, `DIR`, `nRESET`). For a carrier board, use `box` with its own header pins.
    - `nema17_pg` — `A1 A2` (coil A), `B1 B2` (coil B).
    - `psu` — `V+ V-`. `resistor` — `1 2`, optional `"bands"`.
    - `box` — any other part: `"size":[w,h,d]`, `"pins":{"VCC":[x,y,z],…}`, `"label"`, `"text"`. It stays a closed box. Never invent internals for it.
 4. **Wires.** `{"a":"pi.11","b":"drv.STEP","color":"#2a9d3a","sig":"step","loop":"logic"}`. Write a→b in the direction of conventional current. `loop` is `logic` (mA, commands) or `motor` (A, power). `sig` sets what flows:
    `vio`, `glogic`, `step`, `dir`, `pull` (EN pull-up path, add `"level":"en"` on the GPIO wire), `vm`, `gmotor`, `iA`, `iB` (stepper sim), or `dc:0.02` (fixed 20 mA when powered: LEDs, sensors, other circuits).
-5. `"sim":"stepper"` when a stepper driver and motor are present. `"params"`: `vm` (motor volts), `vref`, `micro` (microsteps), `rPull` (ohms).
+5. `"sim":"stepper"` when a TMC2208 and motor are present. `"params"`: `vm` (motor volts), `vref`, `micro` (microsteps), `rPull` (ohms).
 6. Build, then send the file. Chat reply below 150 words: the parts found, the two loops, one safety line (no motor connect/disconnect while VM has power), the file.
 
 ## Language

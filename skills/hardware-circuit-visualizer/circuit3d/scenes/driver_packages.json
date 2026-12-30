@@ -1,0 +1,12 @@
+{
+  "title": "Stepper drivers · A4988 and DRV8825",
+  "photo": [
+    "A4988 · 28 contacts along four edges (ET QFN)",
+    "DRV8825 · 14 leads on each side (PWP HTSSOP)"
+  ],
+  "parts": [
+    { "type": "a4988", "id": "allegro", "at": [-4, 0, 0] },
+    { "type": "drv8825", "id": "ti", "at": [4, 0, 0] }
+  ],
+  "wires": []
+}
